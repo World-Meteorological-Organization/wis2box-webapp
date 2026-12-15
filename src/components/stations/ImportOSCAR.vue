@@ -105,7 +105,7 @@
             v-model="station.properties.status" :rules="[rules.operatingStatusAvailable]" />
         </v-card-item>
         <v-card-item>
-          <TopicSelector v-model="station.properties.topics" multiple :rules="[rules.topic]" class="mt-2" />
+          <DatasetSelector v-model="station.properties.datasets" multiple :rules="[rules.dataset]" class="mt-2" />
         </v-card-item>
         <v-card-item>
           <v-text-field :rules="[rules.token]" autocomplete="one-time-code" clearable v-model="token"
@@ -126,7 +126,7 @@
 import { defineComponent, ref, onBeforeMount, watch } from "vue";
 import { VSheet, VCard, VCardTitle, VCardItem, VForm, VTextField, VBtn, VCardActions, VProgressLinear } from 'vuetify/lib/components/index.mjs';
 import { useRouter } from 'vue-router';
-import TopicSelector from '@/components/stations/TopicSelector.vue';
+import DatasetSelector from '@/components/stations/DatasetSelector.vue';
 import LocatorMap from '@/components/LocatorMap.vue';
 import CodeListSelector from '@/components/CodeListSelector.vue';
 import APIStatus from '@/components/APIStatus.vue';
@@ -148,7 +148,7 @@ export default defineComponent({
   name: "ImportOSCAR",
   components: {
     VSheet, VCard, VCardTitle, VCardItem, VForm, VTextField, VBtn, VCardActions, LocatorMap,
-    CodeListSelector, VProgressLinear, APIStatus, TopicSelector
+    CodeListSelector, VProgressLinear, APIStatus, DatasetSelector
   },
   setup() {
     const wsi = ref("");
@@ -172,7 +172,7 @@ export default defineComponent({
         barometer_height: null,
         wmo_region: {},
         url: null,
-        topics: [],
+        datasets: [],
         status: {},
         id: null  // WSI
       },
@@ -197,7 +197,7 @@ export default defineComponent({
       validBarometerHeight: value => (value && isNumber(value) && !isNaN(value)) || !isLandStation.value ? true : 'Invalid barometer height',
       validName: value => value && isAscii(value) && value.length > 0 ? true : 'Name must be set',
       token: value => value && value.length > 0 ? true : 'Please enter the authorization token',
-      topic: value => value.length > 0 ? true : 'Select at least one topic',
+      dataset: value => value && value.length > 0 ? true : 'Select at least one dataset',
       facilityTypeAvailable: () => (facilityTypeOptions.value && facilityTypeOptions.value.length > 0) || 'Facility type list unavailable',
       territoryAvailable: () => (territoryOptions.value && territoryOptions.value.length > 0) || 'Territory list unavailable',
       wmoRegionAvailable: () => (WMORegionOptions.value && WMORegionOptions.value.length > 0) || 'WMO Region list unavailable',
@@ -278,7 +278,7 @@ export default defineComponent({
           wmo_region: station.value.properties.wmo_region['skos:notation'] ?? null,
           url: "https://oscar.wmo.int/surface/#/search/station/stationReportDetails/" +
             stripHTMLTags(station.value.properties.wigos_station_identifier),
-          topics: station.value.properties.topics.map((selected) => (selected.topic)),
+          datasets: station.value.properties.datasets,
           status: station.value.properties.status['skos:notation'] ?? null,
           id: stripHTMLTags(station.value.properties.wigos_station_identifier)  // WSI
         }

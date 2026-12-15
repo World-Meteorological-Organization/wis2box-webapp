@@ -97,16 +97,16 @@ export default defineComponent({
                 territory_name: feature.properties.territory_name,
                 wmo_region: feature.properties.wmo_region,
                 url: feature.properties.url,
-                topics: feature.properties.topics ? JSON.stringify(feature.properties.topics) : JSON.stringify([feature.properties.topic]),
+                datasets: JSON.stringify(feature.properties.datasets || []),
                 status: feature.properties.status
                 }
             });
           }
         }
         catch (error) {
-          errorMessage.value = "Error fetching topic hierarchy, please check the API end point." +
+          errorMessage.value = "Error fetching stations, please check the API end point." +
                                 " See logs for more information.";
-          console.error("Error fetching topic hierarchy:", error)
+          console.error("Error fetching stations:", error)
         }
         if( items.value && items.value.length > 0){
           headers.value = Object.keys(items.value[0]).map( key => ({

@@ -65,8 +65,8 @@
               v-model="station.properties.territory_name" :rules="[rules.territoryAvailable]" />
             <CodeListSelector :readonly="readonly" codeList="operatingStatus" label="Operating status"
               defaultHint="Select operating status" v-model="station.properties.status" :rules="[rules.operatingStatusAvailable]" />
-            <TopicSelector v-model="station.properties.topics" multiple :readonly="readonly"
-              :rules="[rules.topic]" class="mt-2" />
+            <DatasetSelector v-model="station.properties.datasets" :legacy-topics="station.properties.topics"
+              multiple :readonly="readonly" :rules="[rules.dataset]" class="mt-2" />
             <v-divider />
             <v-text-field v-if="!readonly" :rules="[rules.token]" autocomplete="one-time-code" clearable v-model="token"
               label='wis2box auth token for "collections/stations"'
@@ -89,7 +89,7 @@
 <script>
 import { defineComponent, ref, watch, onBeforeMount, onMounted } from 'vue';
 import { VCard, VTextField, VContainer, VRow, VBtn, VCardActions, VForm } from 'vuetify/lib/components/index.mjs';
-import TopicSelector from '@/components/stations/TopicSelector.vue';
+import DatasetSelector from '@/components/stations/DatasetSelector.vue';
 import LocatorMap from '@/components/LocatorMap.vue';
 import { useRoute, useRouter } from 'vue-router';
 import CodeListSelector from '@/components/CodeListSelector.vue';
@@ -112,14 +112,13 @@ export default defineComponent({
   name: 'StationEditor',
   components: {
     VContainer, VRow, VCard, VTextField, APIStatus,
-    TopicSelector, VBtn, VCardActions, LocatorMap, VForm, CodeListSelector
+    DatasetSelector, VBtn, VCardActions, LocatorMap, VForm, CodeListSelector
   },
   setup() {
     // Reactive variables
     const route = useRoute();
     const router = useRouter();
     const station = ref(null);
-    const topics = ref([null]);
     const showDialog = ref(false);
     const errorMessage = ref(null);
     const readonly = ref(false);
@@ -146,7 +145,7 @@ export default defineComponent({
       validBarometerHeight: value => (value && isNumber(value) && !isNaN(value)) || !isLandStation.value ? true : 'Invalid barometer height',
       validName: value => value && isAscii(value) && value.length > 0 ? true : 'Name must be set',
       token: value => value && value.length > 0 ? true : 'Please enter the authorization token',
-      topic: value => value.length > 0 ? true : 'Select at least one topic',
+      dataset: value => value && value.length > 0 ? true : 'Select at least one dataset',
       facilityTypeAvailable: () => (facilityTypeOptions.value && facilityTypeOptions.value.length > 0) || 'Facility type list unavailable',
       territoryAvailable: () => (territoryOptions.value && territoryOptions.value.length > 0) || 'Territory list unavailable',
       wmoRegionAvailable: () => (WMORegionOptions.value && WMORegionOptions.value.length > 0) || 'WMO Region list unavailable',
@@ -220,7 +219,7 @@ export default defineComponent({
           wmo_region: station.value.properties.wmo_region['skos:notation'] ?? null,
           url: "https://oscar.wmo.int/surface/#/search/station/stationReportDetails/" +
             stripHTMLTags(station.value.properties.wigos_station_identifier),
-          topics: station.value.properties.topics.map((selected) => (selected.topic)),
+          datasets: station.value.properties.datasets,
           status: station.value.properties.status['skos:notation'] ?? null,
           id: stripHTMLTags(station.value.properties.wigos_station_identifier)  // WSI
         }
@@ -308,6 +307,7 @@ export default defineComponent({
             wmo_region: null,
             url: null,
             topics: [],
+            datasets: [],
             status: null,
             id: null  // WSI
           }
@@ -340,7 +340,8 @@ export default defineComponent({
               barometer_height: data.properties.barometer_height,
               wmo_region: data.properties.wmo_region,
               url: data.properties.url,
-              topics: data.properties.topics,
+              topics: data.properties.topics || [],
+              datasets: data.properties.datasets || [],
               status: data.properties.status,
               id: data.properties.id  // WSI
             }
@@ -399,7 +400,6 @@ export default defineComponent({
 
     return {
       station,
-      topics,
       saveStation,
       showDialog,
       msg,
