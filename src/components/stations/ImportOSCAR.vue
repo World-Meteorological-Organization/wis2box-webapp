@@ -21,7 +21,7 @@
       <v-card-item>
         <div v-if="!station._meta.ready" class="station-options">
           <section class="station-option">
-            <p class="text-subtitle-1">Import station data from OSCAR/Surface</p>
+            <p class="text-subtitle-1">Import from OSCAR/Surface</p>
             <v-form @submit.prevent="submit">
               <v-row align="center" class="ma-0">
                 <v-col cols="12" sm="8" class="pa-0 pr-sm-3">
@@ -39,8 +39,9 @@
           <div class="station-option-divider"><span>OR</span></div>
           <section class="station-option station-manual-option">
             <p class="text-subtitle-1">Manual entry</p>
-            <v-btn color="primary" variant="flat" class="station-action" @click="goToManualEntry">
-              Enter station data manually
+            <v-btn height="56" color="primary" variant="flat" class="station-action"
+              @click="goToManualEntry">
+              Provide station data
             </v-btn>
           </section>
         </div>
@@ -260,7 +261,6 @@ export default defineComponent({
     };
 
     const resetSearchForm = () => {
-      wsi.value = "";
       data.value = null;
       station.value._meta.ready = false;
     };
@@ -426,6 +426,8 @@ export default defineComponent({
           station.value.properties.status = data.value.feature.properties.status;
 
           station.value._meta.ready = true;
+          errorMessage.value = "Station data imported from OSCAR/Surface. Scroll to the bottom of the form and select Save to register the station.";
+          showDialog.value = true;
           showLoading.value = false;
         } else {
           console.error("Error fetching station details:", data.value);
