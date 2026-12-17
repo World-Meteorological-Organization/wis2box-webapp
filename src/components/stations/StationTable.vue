@@ -5,7 +5,12 @@
       <v-card>
         <v-card-title class="big-title">Stations</v-card-title>
         <v-card-item v-if="items">
-          <VTextField style="width: 400px;" v-model="search" prepend-icon="mdi-text-search" label="Search" single-line hide-details variant="outlined"></VTextField>
+          <div class="d-flex align-center flex-wrap ga-3">
+            <VTextField style="width: 400px; max-width: 100%;" v-model="search" prepend-icon="mdi-text-search"
+              label="Search" single-line hide-details variant="outlined"></VTextField>
+            <span class="text-medium-emphasis">or</span>
+            <v-btn prepend-icon="mdi-plus" color="success" @click="addRecord()">Add new station</v-btn>
+          </div>
           <VDataTable :headers="headers" :items="items" :search="search" dense small>
               <template v-slot:item.actions="{ item }">
                 <v-icon size="small" @click="editRecord(item)">mdi-pen</v-icon>
@@ -34,9 +39,6 @@
                 </v-dialog>
               </template>
           </VDataTable>
-        </v-card-item>
-        <v-card-item>
-          <v-btn prepend-icon="mdi-plus" color="success" @click="addRecord()">Add new station</v-btn>
         </v-card-item>
       </v-card>
     </v-col>
@@ -97,16 +99,16 @@ export default defineComponent({
                 territory_name: feature.properties.territory_name,
                 wmo_region: feature.properties.wmo_region,
                 url: feature.properties.url,
-                topics: feature.properties.topics ? JSON.stringify(feature.properties.topics) : JSON.stringify([feature.properties.topic]),
+                datasets: JSON.stringify(feature.properties.datasets || []),
                 status: feature.properties.status
                 }
             });
           }
         }
         catch (error) {
-          errorMessage.value = "Error fetching topic hierarchy, please check the API end point." +
+          errorMessage.value = "Error fetching stations, please check the API end point." +
                                 " See logs for more information.";
-          console.error("Error fetching topic hierarchy:", error)
+          console.error("Error fetching stations:", error)
         }
         if( items.value && items.value.length > 0){
           headers.value = Object.keys(items.value[0]).map( key => ({

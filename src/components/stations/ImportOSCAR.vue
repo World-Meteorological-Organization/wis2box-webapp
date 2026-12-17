@@ -16,26 +16,35 @@
         </v-progress-linear>
       </v-card>
     </v-dialog>
-    <v-dialog v-model="showRedirect" width="auto">
-      <v-card align="center">
-        <v-card-text>{{ redirectMessage }}</v-card-text>
-        <v-card-text color-text="warning">{{ redirectWarning }}</v-card-text>
-        <v-card-actions align="center">
-          <v-btn color="primary" @click='router.push("/station")' elevation=2>Cancel</v-btn>
-          <v-btn color="warning" @click='router.push("/station/")' elevation=2>Create new station</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
     <v-card max-width="1200px">
-      <v-card-title class="big-title">Import station from OSCAR/Surface</v-card-title>
+      <v-card-title class="big-title">Add a station</v-card-title>
       <v-card-item>
-        <v-form @submit.prevent="submit">
-            <v-text-field :rules="[rules.validWSI]" v-model="wsi" label="WIGOS Station Identifier"
-            hint="Enter WIGOS Station Identifier" persistent-hint @blur="trimWSI" @keyup.enter="submit"/>
-          <v-card-actions align="center">
-            <v-btn @click="submit">Search</v-btn>
-          </v-card-actions>
-        </v-form>
+        <div v-if="!station._meta.ready" class="station-options">
+          <section class="station-option">
+            <p class="text-subtitle-1">Import from OSCAR/Surface</p>
+            <v-form @submit.prevent="submit">
+              <v-row align="center" class="ma-0">
+                <v-col cols="12" sm="8" class="pa-0 pr-sm-3">
+                  <v-text-field :rules="[rules.validWSI]" v-model="wsi" label="WIGOS Station Identifier"
+                    hint="Enter WIGOS Station Identifier" persistent-hint @blur="trimWSI" @keyup.enter="submit" />
+                </v-col>
+                <v-col cols="12" sm="4" class="pa-0">
+                  <v-btn block height="56" color="success" variant="flat" class="station-action" @click="submit">
+                    Search
+                  </v-btn>
+                </v-col>
+              </v-row>
+            </v-form>
+          </section>
+          <div class="station-option-divider"><span>OR</span></div>
+          <section class="station-option station-manual-option">
+            <p class="text-subtitle-1">Manual entry</p>
+            <v-btn height="56" color="primary" variant="flat" class="station-action"
+              @click="goToManualEntry">
+              Provide station data
+            </v-btn>
+          </section>
+        </div>
       </v-card-item>
     </v-card>
     <v-card v-if="station && station._meta.ready" max-width="1200px">
@@ -105,7 +114,7 @@
             v-model="station.properties.status" :rules="[rules.operatingStatusAvailable]" />
         </v-card-item>
         <v-card-item>
-          <TopicSelector v-model="station.properties.topics" multiple :rules="[rules.topic]" class="mt-2" />
+          <DatasetSelector v-model="station.properties.datasets" multiple :rules="[rules.dataset]" class="mt-2" />
         </v-card-item>
         <v-card-item>
           <v-text-field :rules="[rules.token]" autocomplete="one-time-code" clearable v-model="token"
@@ -126,7 +135,7 @@
 import { defineComponent, ref, onBeforeMount, watch } from "vue";
 import { VSheet, VCard, VCardTitle, VCardItem, VForm, VTextField, VBtn, VCardActions, VProgressLinear } from 'vuetify/lib/components/index.mjs';
 import { useRouter } from 'vue-router';
-import TopicSelector from '@/components/stations/TopicSelector.vue';
+import DatasetSelector from '@/components/stations/DatasetSelector.vue';
 import LocatorMap from '@/components/LocatorMap.vue';
 import CodeListSelector from '@/components/CodeListSelector.vue';
 import APIStatus from '@/components/APIStatus.vue';
@@ -148,7 +157,7 @@ export default defineComponent({
   name: "ImportOSCAR",
   components: {
     VSheet, VCard, VCardTitle, VCardItem, VForm, VTextField, VBtn, VCardActions, LocatorMap,
-    CodeListSelector, VProgressLinear, APIStatus, TopicSelector
+    CodeListSelector, VProgressLinear, APIStatus, DatasetSelector
   },
   setup() {
     const wsi = ref("");
@@ -172,7 +181,7 @@ export default defineComponent({
         barometer_height: null,
         wmo_region: {},
         url: null,
-        topics: [],
+        datasets: [],
         status: {},
         id: null  // WSI
       },
@@ -184,9 +193,6 @@ export default defineComponent({
     const errorMessage = ref(null);
     const showDialog = ref(false);
     const showLoading = ref(false);
-    const redirectMessage = ref(null);
-    const redirectWarning = ref(null);
-    const showRedirect = ref(false);
     const token = ref(null);
     const rules = ref({
       validWSI: value => /^0-[0-9]{1,5}-[0-9]{0,5}-[0-9a-zA-Z]{1,16}$/.test(value) || 'Invalid WSI',
@@ -197,7 +203,7 @@ export default defineComponent({
       validBarometerHeight: value => (value && isNumber(value) && !isNaN(value)) || !isLandStation.value ? true : 'Invalid barometer height',
       validName: value => value && isAscii(value) && value.length > 0 ? true : 'Name must be set',
       token: value => value && value.length > 0 ? true : 'Please enter the authorization token',
-      topic: value => value.length > 0 ? true : 'Select at least one topic',
+      dataset: value => value && value.length > 0 ? true : 'Select at least one dataset',
       facilityTypeAvailable: () => (facilityTypeOptions.value && facilityTypeOptions.value.length > 0) || 'Facility type list unavailable',
       territoryAvailable: () => (territoryOptions.value && territoryOptions.value.length > 0) || 'Territory list unavailable',
       wmoRegionAvailable: () => (WMORegionOptions.value && WMORegionOptions.value.length > 0) || 'WMO Region list unavailable',
@@ -254,6 +260,18 @@ export default defineComponent({
       return data['@graph'].filter(item => item['@type'] === "skos:Concept");
     };
 
+    const resetSearchForm = () => {
+      data.value = null;
+      station.value._meta.ready = false;
+    };
+
+    const showSearchError = (message) => {
+      errorMessage.value = message;
+      showDialog.value = true;
+      showLoading.value = false;
+      resetSearchForm();
+    };
+
 
     const saveStation = async () => {
       const { valid } = await stationForm.value.validate();
@@ -278,7 +296,7 @@ export default defineComponent({
           wmo_region: station.value.properties.wmo_region['skos:notation'] ?? null,
           url: "https://oscar.wmo.int/surface/#/search/station/stationReportDetails/" +
             stripHTMLTags(station.value.properties.wigos_station_identifier),
-          topics: station.value.properties.topics.map((selected) => (selected.topic)),
+          datasets: station.value.properties.datasets,
           status: station.value.properties.status['skos:notation'] ?? null,
           id: stripHTMLTags(station.value.properties.wigos_station_identifier)  // WSI
         }
@@ -345,6 +363,14 @@ export default defineComponent({
     };
 
     const submit = async () => {
+      if (rules.value.validWSI(wsi.value) !== true) {
+        errorMessage.value = "Please provide a valid WIGOS Station Identifier";
+        showDialog.value = true;
+        return;
+      }
+
+      data.value = null;
+      station.value._meta.ready = false;
       showLoading.value = true;
       let apiURL = `${import.meta.env.VITE_API_URL}/processes/oscar2feature/execution`;
       let payload = {
@@ -367,21 +393,19 @@ export default defineComponent({
         );
         if (!response.ok) {
           console.log(response);
-          errorMessage.value = "Error fetching form OSCAR/Surface via WIS2box API, please check status of the API and OSCAR/Surface. See console for more details.";
           console.error(response.status);
-          showDialog.value = true;
-          showLoading.value = false;
+          showSearchError("Error fetching form OSCAR/Surface via WIS2box API, please check status of the API and OSCAR/Surface. See console for more details.");
         } else {
           data.value = await response.json();
         }
       } catch (error) {
-        errorMessage.value = "Error fetching form OSCAR/Surface via WIS2box API, please check status of the API and OSCAR/Surface. See console for more details.";
         console.log(error);
-        showDialog.value = true;
-        showLoading.value = false;
+        showSearchError("Error fetching form OSCAR/Surface via WIS2box API, please check status of the API and OSCAR/Surface. See console for more details.");
       }
       if (data.value) {
-        if (data.value.feature) {
+        if (data.value.error) {
+          showSearchError(data.value.error);
+        } else if (data.value.feature) {
           station.value.id = data.value.feature.id;
           station.value.type = data.value.feature.type;
           station.value.geometry.type = data.value.feature.geometry.type;
@@ -402,22 +426,18 @@ export default defineComponent({
           station.value.properties.status = data.value.feature.properties.status;
 
           station.value._meta.ready = true;
-          showLoading.value = false;
-        } else if (data.value.error) {
-          redirectMessage.value = "Station not found in OSCAR, unable to import." +
-            " Please register station in OSCAR/Surface and try again.";
-
-          redirectWarning.value = "For development and testing purposes stations can be created directly." +
-            "To add a new station to the WIS2box please click the 'create new station' button";
-          showRedirect.value = true;
-          showLoading.value = false;
-        } else {
-          errorMessage.value = "Unexpected response, see logs for further details.";
-          console.error("Error fetching station details:", data.value);
+          errorMessage.value = "Station data imported from OSCAR/Surface. Scroll to the bottom of the form and select Save to register the station.";
           showDialog.value = true;
           showLoading.value = false;
+        } else {
+          console.error("Error fetching station details:", data.value);
+          showSearchError("Unexpected response, see logs for further details.");
         }
       }
+    };
+
+    const goToManualEntry = () => {
+      router.push("/station/");
     };
 
     watch(() => station.value.properties.facility_type, (newValue) => {
@@ -449,10 +469,8 @@ export default defineComponent({
       isLandStation,
       saveStation,
       showLoading,
-      redirectMessage,
-      redirectWarning,
-      showRedirect,
       submit,
+      goToManualEntry,
       token,
       selectedDataset,
       trimWSI,
@@ -462,3 +480,61 @@ export default defineComponent({
   }
 });
 </script>
+
+<style scoped>
+.station-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+.station-option {
+  min-width: 0;
+}
+
+.station-manual-option {
+  text-align: center;
+}
+
+.station-option-divider {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  color: rgba(0, 0, 0, 0.6);
+  font-size: 0.875rem;
+}
+
+.station-option-divider::before,
+.station-option-divider::after {
+  border-left: 1px solid rgba(0, 0, 0, 0.12);
+  content: "";
+  flex: 1;
+}
+
+.station-option-divider span {
+  padding: 8px;
+}
+
+.station-action {
+  text-transform: none;
+}
+
+@media (max-width: 600px) {
+  .station-options {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .station-option-divider {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .station-option-divider::before,
+  .station-option-divider::after {
+    border-left: 0;
+    border-top: 1px solid rgba(0, 0, 0, 0.12);
+  }
+}
+</style>
