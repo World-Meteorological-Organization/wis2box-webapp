@@ -1,6 +1,6 @@
 {
   "name": "wis2box-webapp",
-  "version": "1.3.0",
+  "version": "1.4.0-dev",
   "private": true,
   "scripts": {
     "dev": "vite --port 8080 --host",
